@@ -1,20 +1,25 @@
-Param([switch]$Headless)
+param(
+    [switch]$Headless,
+    [switch]$BackendOnly,
+    [switch]$FrontendOnly,
+    [switch]$NoBrowser
+)
 
-# --- SOTA Headless Standard ---
-if ($Headless -and ($Host.UI.RawUI.WindowTitle -notmatch 'Hidden')) {
-    Start-Process pwsh -ArgumentList '-NoProfile', '-File', $PSCommandPath, '-Headless' -WindowStyle Hidden
-    exit
+# Fleet-standard delegate: the real launcher is web_sota\start.ps1 (central
+# engine + repo fleet-start.config.ps1). The previous root script launched
+# `uv run -m openmanus_mcp` (stdio MCP, never serves HTTP) so :10768 never
+# answered. Same pattern as sakana-mcp / kyutai-mcp (2026-10-27).
+$delegate = Join-Path $PSScriptRoot "web_sota\start.ps1"
+if (-not (Test-Path $delegate)) {
+    Write-Host "ERROR: Missing $delegate" -ForegroundColor Red
+    exit 1
 }
-$WindowStyle = if ($Headless) { 'Hidden' } else { 'Normal' }
-# ------------------------------
 
-$env:FASTMCP_LOG_LEVEL = 'WARNING'
-# openmanus-mcp Start - Standards-Compliant SOTA
-Write-Host 'Starting openmanus-mcp...' -ForegroundColor Cyan
+$args = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $delegate)
+if ($Headless) { $args += '-Headless' }
+if ($BackendOnly) { $args += '-BackendOnly' }
+if ($FrontendOnly) { $args += '-FrontendOnly' }
+if ($NoBrowser) { $args += '-NoBrowser' }
 
-Set-Location $PSScriptRoot
-Write-Host 'Starting Standardized Fullstack Hybrid...' -ForegroundColor Green
-# Launch backend Hidden by default to prevent console spam
-Start-Process pwsh -ArgumentList '-NoProfile', '-Command', 'uv run -m openmanus_mcp' -WindowStyle Hidden
-Set-Location web_sota
-npm run dev
+& powershell.exe @args
+exit $LASTEXITCODE
